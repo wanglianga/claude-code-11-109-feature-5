@@ -44,6 +44,9 @@ describe('应用组件树冒烟渲染', () => {
     expect(html).toContain('订单与自动排帖');
     expect(html).toContain('校样确认');
     expect(html).toContain('双面预览');
+    // 两个视图标签
+    expect(html).toContain('拼版工作台');
+    expect(html).toContain('返工补印');
     // 初始 18 页样页卡片
     expect(html).toContain('样页 1');
     expect(html).toContain('样页 18');

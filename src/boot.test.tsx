@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import App from './App';
 import { getProject, putProject, resetDatabase } from './db/indexeddb';
 import { createProject } from './db/project';
+import { getReworkDoc, resetReworkStore } from './rework/persistence';
 
 const AUTOSAVE_MS = 700;
 const SPLASH = '正在从本地 IndexedDB 恢复工程';
@@ -76,5 +77,44 @@ describe('应用真实启动链路（jsdom + fake-indexeddb）', () => {
     // 恢复横幅固定文案：提示上次写入中断并已恢复到最近一次完整保存
     expect(container.textContent).toContain('正在写入');
     expect(container.textContent).toContain('最近一次完整保存');
+  });
+
+  it('切到「返工补印」标签：真实加载返工库并自动保存', async () => {
+    await resetDatabase();
+    await resetReworkStore();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await renderAndWaitReady(root, container);
+    // 点击“返工补印”标签
+    const tabBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent === '返工补印',
+    );
+    expect(tabBtn).toBeTruthy();
+    await act(async () => {
+      tabBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    // 等返工库启动遮罩消失并渲染三册
+    const start = Date.now();
+    while (Date.now() - start < 2000) {
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 25));
+      });
+      if ((container.textContent ?? '').includes('成品-1001')) break;
+    }
+    expect(container.textContent).toContain('返工补印 · 按册专包与合批');
+    expect(container.textContent).toContain('成品-1001');
+    expect(container.textContent).toContain('第 5 分钟');
+    expect(container.textContent).toContain('第 7 分钟');
+
+    // 返工单自动写入返工库
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 700));
+    });
+    const stored = await getReworkDoc();
+    expect(stored).toBeDefined();
+    expect(stored!.copies).toHaveLength(3);
+    expect(stored!.units).toHaveLength(3);
   });
 });
